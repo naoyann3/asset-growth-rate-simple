@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2025年 世界資産パフォーマンス比較（積立シミュレーション追加）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+    body { font-family: 'Noto Sans JP', sans-serif; background-color: #f1f5f9; -webkit-font-smoothing: antialiased; }
+    .mono { font-family: 'Roboto Mono', monospace; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    
+    /* ボタンアニメーション */
+    .btn-year { transition: all 0.2s; }
+    .btn-active { background-color: #3b82f6; color: white; border-color: #3b82f6; pointer-events: none; }
+    .btn-inactive { background-color: white; color: #64748b; border-color: #cbd5e1; }
+    .btn-inactive:hover { background-color: #f8fafc; }
+    .btn-current { background-color: #fffbeb; color: #b45309; border-color: #fbbf24; font-weight: 700; }
+    .btn-current:hover { background-color: #fef3c7; }
+
+    /* スマホでのチャート高さ調整 */
+    .chart-wrapper { position: relative; width: 100%; }
+    @media (min-width: 768px) {
+        .chart-wrapper { height: 500px; }
+    }
+    @media (max-width: 767px) {
+        .chart-wrapper { height: 350px; }
+    }
+    
+    /* 積立シミュレーション用スタイル */
+    .simulation-card {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        border-left: 4px solid #3b82f6;
+    }
+    
+    .simulation-result {
+        transition: all 0.3s ease;
+        border-top: 1px solid #e2e8f0;
+    }
+    
+    .simulation-result:hover {
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+    }
+</style>
+</head>
+<body class="p-3 md:p-8 pb-12 text-slate-700">
+
+<div class="max-w-5xl mx-auto space-y-4 md:space-y-6">
+
+    <!-- ヘッダー -->
+    <div class="bg-slate-900 text-white p-5 rounded-xl shadow-lg">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4 md:mb-6">
+            <div>
+                <h1 class="text-lg md:text-2xl font-bold flex items-center gap-2 leading-tight">
+                    🌍 世界資産パフォーマンス比較
+                </h1>
+                <p class="text-[10px] md:text-xs text-slate-400 mt-1" id="period-display">対象期間: 全期間 (2021-2025)</p>
+            </div>
+            <div class="text-right hidden md:block">
+                <div class="text-xs text-slate-300">積立シミュレーション機能追加</div>
+                <div class="text-[10px] text-slate-400">最終更新: 2025.12.03</div>
+            </div>
+        </div>
+
+        <!-- ボタン群 -->
+        <div class="flex flex-wrap gap-2">
+            <button onclick="updateChart('all')" id="btn-all" class="btn-year btn-active px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center">全期間</button>
+            <button onclick="updateChart('2021')" id="btn-2021" class="btn-year btn-inactive px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center">2021</button>
+            <button onclick="updateChart('2022')" id="btn-2022" class="btn-year btn-inactive px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center">2022</button>
+            <button onclick="updateChart('2023')" id="btn-2023" class="btn-year btn-inactive px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center">2023</button>
+            <button onclick="updateChart('2024')" id="btn-2024" class="btn-year btn-inactive px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center">2024</button>
+            <button onclick="updateChart('2025')" id="btn-2025" class="btn-year btn-current px-3 py-1.5 rounded-lg text-xs font-bold border shadow-sm flex-grow md:flex-grow-0 text-center">2025(今)</button>
+        </div>
+    </div>
+
+    <!-- チャートエリア -->
+    <div class="card p-3 md:p-6 bg-white">
+        <div class="chart-wrapper">
+            <canvas id="performanceChart"></canvas>
+        </div>
+        <div class="flex justify-between items-center mt-3 px-1">
+            <p class="text-[10px] text-rose-500 font-bold flex items-center gap-1">
+                <span class="inline-block w-2 h-2 bg-rose-100 border border-rose-300"></span>
+                赤エリア：元本割れ
+            </p>
+            <p class="text-[10px] text-slate-400">※期間初月=100</p>
+        </div>
+    </div>
+
+    <!-- 積立投資シミュレーションセクション -->
+    <div class="card p-4 md:p-5 simulation-card">
+        <h3 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <span class="bg-emerald-100 text-emerald-800 p-1.5 rounded-lg">💰</span>
+            積立投資シミュレーション
+        </h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-2">月々の積立額（円）</label>
+                <input type="number" id="monthly-amount" value="20000" min="1000" step="1000" 
+                       class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 font-medium">
+                <p class="text-xs text-slate-500 mt-1">1,000円〜1,000,000円</p>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-2">積立開始年</label>
+                <select id="start-year" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 font-medium">
+                    <option value="2021">2021年</option>
+                    <option value="2022" selected>2022年</option>
+                    <option value="2023">2023年</option>
+                    <option value="2024">2024年</option>
+                    <option value="2025">2025年</option>
+                </select>
+            </div>
+            <div class="flex items-end">
+                <button id="simulate-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg transition duration-200 flex items-center justify-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    シミュレーション実行
+                </button>
+            </div>
+        </div>
+        
+        <div class="text-sm text-slate-600 mb-4 p-3 bg-white rounded-lg border border-slate-200">
+            <p class="font-medium mb-1 flex items-center gap-1">
+                <span class="text-blue-500">ℹ️</span>
+                シミュレーションの仮定:
+            </p>
+            <ul class="list-disc pl-5 space-y-1 text-slate-500 text-xs">
+                <li>選択した開始年から毎月、指定した金額を積み立てます</li>
+                <li>各月の終値で購入したと仮定（手数料・税金は考慮なし）</li>
+                <li>2025年11月末時点での評価額を計算</li>
+                <li>NVIDIAは実際の株価、Bitcoinは円建て価格を使用</li>
+            </ul>
+        </div>
+        
+        <div id="simulation-results" class="space-y-3">
+            <div class="text-center py-8 text-slate-400">
+                <svg class="w-10 h-10 mx-auto mb-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <p class="font-medium text-slate-600">シミュレーション結果がここに表示されます</p>
+                <p class="text-sm mt-1 text-slate-500">設定を入力して「シミュレーション実行」をクリック</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- サマリー -->
+    <div class="p-4 md:p-5 bg-white rounded-xl shadow-sm border border-slate-200">
+        <h3 class="text-xs font-bold text-slate-500 uppercase mb-3 flex items-center gap-2">
+            <span id="summary-title">全期間</span> の最終リターン
+        </h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="summary-container"></div>
+        
+        <div id="comment-box" class="mt-4 p-3 md:p-4 bg-slate-50 text-slate-600 text-xs md:text-sm rounded-lg leading-relaxed border-l-4 border-slate-300"></div>
+    </div>
+</div>
+
+<script>
+    // =========================================================
+    //  データ定義（簡易版用 - 実際の円建て価格）
+    // =========================================================
+    const originalPrices = {
+        NVIDIA: [54414,58459,59122,65638,71218,88901,85507,98485,92207,116585,147705,135383,112713,112125,132813,97075,96569,82321,96793,83881,70283,80323,93394,76710,101691,126457,147575,151288,210857,244197,265901,287306,259842,247453,277341,279396,362371,474420,546828,545099,689869,795123,701595,697932,697330,807560,828210,844411,745395,752618,649878,622434,778561,910217,1072427,1030123,1103423,1246676,1105754],
+        SP500: [13641,14043,15142,15861,15975,16444,16777,17277,16951,18163,18432,19204,17837,17684,19683,18851,18669,18301,19236,19417,18548,20365,19380,18035,18524,19213,19167,19670,20875,22664,22984,23519,22940,22238,23926,24281,26026,27391,28559,28832,29510,31789,29851,29198,29562,32262,32695,34182,33955,31801,30280,28788,30919,32527,34608,34812,36175,38371,38984],
+        Gold: [6276,6199,6066,6195,6549,6554,6450,6369,6368,6495,6728,6580,6755,6913,7464,7901,7695,7954,7699,7721,7794,7920,7944,7854,8024,7990,8249,8620,8822,8871,8879,8988,9155,9246,9604,9486,9622,9779,10428,11561,11880,11859,12185,11675,11863,12978,13155,13082,13676,14169,14298,14996,15349,15638,15832,16020,17429,19828,20454],
+        BTC: [3467557,4813675,6507676,6310030,4088027,3891489,4557750,5183873,4875342,6989294,6428337,5319007,4430489,4964484,5540012,4925250,4091192,2705066,3103425,2785170,2811424,3048933,2368041,2169712,3009478,3149604,3779598,3987163,3792091,4397975,4159102,3774683,4026381,5256500,5591733,5961862,6269113,9170140,10792036,9569960,10622342,10096447,9686116,8620933,9095437,10688597,14438361,14707594,14672003,12710027,12374921,13463700,15066900,15436001,17446478,15999985,16864269,16870246,14114830]
+    };
+
+    const assetColors = {
+        NVIDIA: '#10b981',
+        BTC: '#f97316',
+        Gold: '#eab308',
+        SP500: '#3b82f6'
+    };
+
+    const assetLabels = {
+        NVIDIA: 'NVIDIA',
+        BTC: 'Bitcoin',
+        Gold: 'Gold',
+        SP500: 'S&P 500'
+    };
+
+    // =========================================================
+    //  積立シミュレーション関数
+    // =========================================================
+    function calculateMonthlyInvestment(assetKey, monthlyAmount, startYear) {
+        const data = originalPrices[assetKey];
+        const startIndex = (parseInt(startYear) - 2021) * 12;
+        
+        // 開始年がデータ範囲外の場合はnullを返す
+        if (startIndex < 0 || startIndex >= data.length) return null;
+        
+        let totalUnits = 0; // 累計取得単位数
+        let totalInvestment = 0; // 総投資額
+        let investmentMonths = 0; // 積立回数
+        
+        // 指定開始年から最終月まで積立計算
+        for (let i = startIndex; i < data.length; i++) {
+            const price = data[i]; // その月の価格
+            const unitsBought = monthlyAmount / price; // その月に購入できる単位数
+            totalUnits += unitsBought;
+            totalInvestment += monthlyAmount;
+            investmentMonths++;
+        }
+        
+        const currentValue = totalUnits * data[data.length - 1]; // 現在の資産価値
+        const profit = currentValue - totalInvestment; // 損益額
+        const profitPercentage = (profit / totalInvestment) * 100; // 損益率
+        
+        return {
+            totalInvestment,
+            currentValue,
+            profit,
+            profitPercentage,
+            totalUnits,
+            finalPrice: data[data.length - 1],
+            investmentMonths,
+            assetKey
+        };
+    }
+
+    function runAllSimulations(monthlyAmount, startYear) {
+        const results = {};
+        const assets = ['NVIDIA', 'BTC', 'Gold', 'SP500'];
+        
+        assets.forEach(key => {
+            const result = calculateMonthlyInvestment(key, monthlyAmount, startYear);
+            if (result) {
+                results[key] = {
+                    ...result,
+                    label: assetLabels[key],
+                    color: assetColors[key]
+                };
+            }
+        });
+        
+        return results;
+    }
+
+    function displaySimulationResults(results) {
+        const container = document.getElementById('simulation-results');
+        container.innerHTML = '';
+        
+        if (Object.keys(results).length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-8 text-slate-500">
+                    <p class="font-medium">計算エラーが発生しました</p>
+                    <p class="text-sm mt-1">別の設定をお試しください</p>
+                </div>
+            `;
+            return;
+        }
+        
+        // 結果を損益率でソート（高い順）
+        const sortedResults = Object.entries(results).sort((a, b) => {
+            return b[1].profitPercentage - a[1].profitPercentage;
+        });
+        
+        // ヘッダー部分
+        const header = document.createElement('div');
+        header.className = 'bg-white p-4 rounded-lg border border-slate-200 mb-4';
+        header.innerHTML = `
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center">
+                <div>
+                    <h4 class="font-bold text-slate-900 text-sm mb-1">シミュレーション結果</h4>
+                    <div class="flex flex-wrap gap-3 text-xs text-slate-600">
+                        <div class="flex items-center">
+                            <span class="font-medium">月々積立額:</span>
+                            <span class="ml-2 font-bold text-slate-800">¥${parseInt(document.getElementById('monthly-amount').value).toLocaleString()}</span>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="font-medium">開始時期:</span>
+                            <span class="ml-2 font-bold text-slate-800">${document.getElementById('start-year').value}年1月</span>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="font-medium">積立期間:</span>
+                            <span class="ml-2 font-bold text-slate-800">${sortedResults[0][1].investmentMonths}ヶ月</span>
+                        </div>
+                    </div>
+                </div>
+                <button id="reset-simulation" class="mt-3 md:mt-0 text-xs font-bold text-blue-600 bg-blue-50 px-3 py-2 rounded-lg border border-blue-200 hover:bg-blue-100 transition">
+                    リセット
+                </button>
+            </div>
+        `;
+        container.appendChild(header);
+        
+        // リセットボタンのイベントリスナー
+        document.getElementById('reset-simulation').addEventListener('click', function() {
+            document.getElementById('monthly-amount').value = 20000;
+            document.getElementById('start-year').value = '2022';
+            container.innerHTML = `
+                <div class="text-center py-8 text-slate-400">
+                    <svg class="w-10 h-10 mx-auto mb-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <p class="font-medium text-slate-600">シミュレーション結果がここに表示されます</p>
+                    <p class="text-sm mt-1 text-slate-500">設定を入力して「シミュレーション実行」をクリック</p>
+                </div>
+            `;
+        });
+        
+        // 各資産の結果
+        sortedResults.forEach(([key, result], index) => {
+            const card = document.createElement('div');
+            card.className = 'simulation-result p-4 bg-white rounded-lg border border-slate-200';
+            card.innerHTML = `
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center">
+                        <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold mr-2" style="background-color:${result.color}">
+                            ${index + 1}
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-800">${result.label}</span>
+                                <span class="text-xs font-medium px-2 py-1 rounded-full ${result.profitPercentage >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                                    ${result.profitPercentage >= 0 ? '+' : ''}${result.profitPercentage.toFixed(1)}%
+                                </span>
+                            </div>
+                            <div class="text-xs text-slate-500 mt-1">${result.investmentMonths}回の積立</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-slate-500">現在価値</div>
+                        <div class="font-bold text-lg ${result.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                            ¥${Math.round(result.currentValue).toLocaleString()}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div class="bg-slate-50 p-2 rounded">
+                        <div class="text-xs text-slate-500">投資総額</div>
+                        <div class="font-medium text-slate-800">¥${result.totalInvestment.toLocaleString()}</div>
+                    </div>
+                    <div class="bg-slate-50 p-2 rounded">
+                        <div class="text-xs text-slate-500">損益額</div>
+                        <div class="font-medium ${result.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                            ¥${Math.round(result.profit).toLocaleString()}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 flex justify-between">
+                    <div>
+                        <span class="font-medium">最終単価:</span> 
+                        <span class="font-bold ml-1">¥${result.finalPrice.toLocaleString()}</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">取得単位:</span> 
+                        <span class="font-bold ml-1">${result.totalUnits.toFixed(4)}</span>
+                    </div>
+                </div>
+            `;
+            
+            // クリックでその資産のチャートを強調表示
+            card.addEventListener('click', () => {
+                highlightAssetInChart(key);
+                
+                // チャートまでスクロール
+                document.querySelector('.chart-wrapper').scrollIntoView({ 
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            });
+            card.style.cursor = 'pointer';
+            
+            container.appendChild(card);
+        });
+    }
+
+    // =========================================================
+    //  既存のコード（変更なし）
+    // =========================================================
+    const customLabelPlugin = {
+        id: 'customLabelPlugin',
+        afterDraw: (chart) => {
+            const ctx = chart.ctx;
+            const isMobile = window.innerWidth < 768;
+            const fontSize = isMobile ? 9 : 11;
+            
+            ctx.save();
+            ctx.font = `bold ${fontSize}px "Roboto Mono", sans-serif`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+
+            let labelsToDraw = [];
+            chart.data.datasets.forEach((dataset, i) => {
+                if (chart.isDatasetVisible(i)) {
+                    const meta = chart.getDatasetMeta(i);
+                    const lastPoint = meta.data[meta.data.length - 1];
+                    
+                    if (lastPoint) {
+                        labelsToDraw.push({
+                            text: dataset.label,
+                            x: lastPoint.x,
+                            y: lastPoint.y,
+                            color: dataset.borderColor,
+                            originalY: lastPoint.y
+                        });
+                    }
+                }
+            });
+
+            labelsToDraw.sort((a, b) => a.y - b.y);
+            const minSpacing = isMobile ? 16 : 22;
+            
+            for (let i = 1; i < labelsToDraw.length; i++) {
+                const prev = labelsToDraw[i - 1];
+                const curr = labelsToDraw[i];
+                if (curr.y - prev.y < minSpacing) {
+                    curr.y = prev.y + minSpacing;
+                }
+            }
+
+            labelsToDraw.forEach(label => {
+                const paddingX = isMobile ? 3 : 5;
+                const paddingY = isMobile ? 2 : 3;
+                const textWidth = ctx.measureText(label.text).width;
+                const boxHeight = isMobile ? 14 : 18;
+                
+                ctx.fillStyle = label.color;
+                roundRect(ctx, label.x + 4, label.y - (boxHeight/2), textWidth + paddingX * 2, boxHeight, 3);
+                ctx.fill();
+
+                ctx.fillStyle = 'white';
+                ctx.fillText(label.text, label.x + 4 + paddingX, label.y + 1);
+
+                if (Math.abs(label.y - label.originalY) > 2) {
+                     ctx.beginPath();
+                     ctx.moveTo(label.x, label.originalY);
+                     ctx.lineTo(label.x + 4, label.y);
+                     ctx.strokeStyle = label.color;
+                     ctx.lineWidth = 1;
+                     ctx.stroke();
+                }
+            });
+            ctx.restore();
+        }
+    };
+
+    function roundRect(ctx, x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + width - radius, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+        ctx.lineTo(x + width, y + height - radius);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        ctx.lineTo(x + radius, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+    }
+
+    const backgroundPlugin = {
+        id: 'customCanvasBackgroundColor',
+        beforeDraw: (chart) => {
+            const ctx = chart.ctx;
+            const yAxis = chart.scales.y;
+            const xAxis = chart.scales.x;
+            const y100 = yAxis.getPixelForValue(100);
+            const bottom = yAxis.bottom;
+            
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 230, 230, 0.4)';
+            ctx.fillRect(xAxis.left, y100, xAxis.width, bottom - y100);
+            ctx.restore();
+            
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(xAxis.left, y100);
+            ctx.lineTo(xAxis.right, y100);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.restore();
+        }
+    };
+
+    const masterData = {
+        labels: [
+            "21/1", "21/2", "21/3", "21/4", "21/5", "21/6", "21/7", "21/8", "21/9", "21/10", "21/11", "21/12",
+            "22/1", "22/2", "22/3", "22/4", "22/5", "22/6", "22/7", "22/8", "22/9", "22/10", "22/11", "22/12",
+            "23/1", "23/2", "23/3", "23/4", "23/5", "23/6", "23/7", "23/8", "23/9", "23/10", "23/11", "23/12",
+            "24/1", "24/2", "24/3", "24/4", "24/5", "24/6", "24/7", "24/8", "24/9", "24/10", "24/11", "24/12",
+            "25/1", "25/2", "25/3", "25/4", "25/5", "25/6", "25/7", "25/8", "25/9", "25/10", "25/11"
+        ],
+        NVIDIA: [100, 107, 108, 120, 130, 163, 157, 180, 169, 214, 271, 248, 207, 206, 244, 178, 177, 151, 177, 154, 129, 147, 171, 140, 186, 232, 271, 278, 387, 448, 488, 528, 477, 454, 509, 513, 665, 871, 1005, 1001, 1267, 1461, 1289, 1282, 1281, 1484, 1522, 1551, 1369, 1383, 1194, 1143, 1430, 1672, 1970, 1893, 2027, 2291, 2032],
+        SP500: [100, 102, 106, 111, 111, 113, 115, 118, 113, 120, 119, 123, 113, 111, 114, 103, 103, 94, 101, 98, 89, 96, 101, 95, 101, 99, 102, 104, 104, 110, 113, 111, 106, 103, 113, 118, 120, 127, 131, 126, 132, 138, 140, 136, 138, 150, 152, 159, 157, 147, 140, 133, 143, 150, 160, 161, 167, 177, 180],
+        Gold: [100, 98, 96, 98, 104, 104, 102, 101, 101, 103, 107, 104, 107, 110, 118, 125, 122, 126, 122, 123, 124, 126, 126, 125, 127, 127, 131, 137, 140, 141, 141, 143, 145, 147, 153, 151, 153, 155, 166, 184, 189, 188, 194, 186, 189, 206, 209, 208, 217, 225, 227, 238, 244, 249, 252, 255, 277, 315, 325],
+        BTC: [100, 138, 187, 181, 117, 112, 131, 149, 140, 201, 185, 153, 127, 143, 159, 142, 117, 78, 89, 80, 81, 87, 68, 62, 86, 90, 108, 114, 109, 126, 119, 108, 116, 151, 161, 171, 180, 264, 311, 275, 306, 291, 279, 248, 262, 308, 416, 424, 423, 366, 356, 388, 434, 445, 503, 461, 486, 486, 407]
+    };
+
+    const ranges = {'all': [0, 58], '2021': [0, 11], '2022': [12, 23], '2023': [24, 35], '2024': [36, 47], '2025': [48, 58]};
+    const comments = {
+        'all': '<strong>【全期間】</strong> NVIDIA（AI半導体）の成長が市場を牽引しました。BTCも長期では4倍ですが、ボラティリティ（変動幅）が大きいため、保有し続ける握力が必要とされた期間です。',
+        '2021': '<strong>【2021年 上昇相場】</strong> 全ての資産が上昇トレンドを描きました。暗号資産市場も活況を呈し、多くの投資家が恩恵を受けた年です。',
+        '2022': '<strong>【2022年 調整局面】</strong> BTCは大きく調整（下落）。この年は「現金比率を高める」という守りの戦略が有効でした。ゴールドが底堅さを発揮。',
+        '2023': '<strong>【2023年 回復期】</strong> BTCが底打ちし、大きく回復。この時期に仕込めた投資家が、大きな先行者利益を得ることができました。',
+        '2024': '<strong>【2024年 飛躍の年】</strong> BTCはETF承認で上昇。一方、株式市場（NVIDIA等）も力強く成長し、投資先の選択肢が広がった年です。',
+        '2025': '<strong>【2025年 乖離と分散】</strong> 世界的な株高・ゴールド高騰の一方で、BTCは横ばい・調整の動きとなりました。<strong class="text-rose-600">「資産分散」の重要性</strong>が浮き彫りになった1年と言えます。'
+    };
+
+    let myChart = null;
+    let highlightedAsset = null;
+
+    function rebaseData(dataArray, startIdx, endIdx) {
+        const baseValue = dataArray[startIdx];
+        const sliced = dataArray.slice(startIdx, endIdx + 1);
+        return sliced.map(val => (val / baseValue) * 100);
+    }
+
+    function highlightAssetInChart(assetKey) {
+        highlightedAsset = assetKey;
+        updateButtonColors();
+    }
+
+    function updateButtonColors() {
+        document.querySelectorAll('.btn-year').forEach(btn => {
+            if(btn.id === 'btn-2025') btn.className = "btn-year btn-current px-3 py-1.5 rounded-lg text-xs font-bold border shadow-sm flex-grow md:flex-grow-0 text-center";
+            else btn.className = "btn-year btn-inactive px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center";
+        });
+        const activeBtn = document.querySelector('.btn-active');
+        if (activeBtn) {
+            activeBtn.className = "btn-year btn-active px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center";
+        }
+    }
+
+    function updateChart(yearKey) {
+        const range = ranges[yearKey];
+        const labelsSlice = masterData.labels.slice(range[0], range[1] + 1);
+        const nvdaSlice = rebaseData(masterData.NVIDIA, range[0], range[1]);
+        const sp500Slice = rebaseData(masterData.SP500, range[0], range[1]);
+        const goldSlice = rebaseData(masterData.Gold, range[0], range[1]);
+        const btcSlice = rebaseData(masterData.BTC, range[0], range[1]);
+
+        if (myChart) {
+            myChart.data.labels = labelsSlice;
+            myChart.data.datasets[0].data = nvdaSlice;
+            myChart.data.datasets[1].data = btcSlice;
+            myChart.data.datasets[2].data = goldSlice;
+            myChart.data.datasets[3].data = sp500Slice;
+            
+            // ハイライトされた資産があれば強調表示
+            if (highlightedAsset) {
+                const highlightIndex = {
+                    'NVIDIA': 0,
+                    'BTC': 1,
+                    'Gold': 2,
+                    'SP500': 3
+                }[highlightedAsset];
+                
+                if (highlightIndex !== undefined) {
+                    myChart.data.datasets.forEach((dataset, index) => {
+                        dataset.borderWidth = index === highlightIndex ? 3 : 2;
+                        dataset.pointRadius = index === highlightIndex ? 3 : 0;
+                    });
+                }
+            } else {
+                myChart.data.datasets.forEach(dataset => {
+                    dataset.borderWidth = 2;
+                    dataset.pointRadius = 0;
+                });
+            }
+            
+            myChart.update();
+        } else {
+            initChart(labelsSlice, nvdaSlice, btcSlice, goldSlice, sp500Slice);
+        }
+
+        updateButtonColors();
+        document.getElementById(`btn-${yearKey}`).className = "btn-year btn-active px-3 py-1.5 rounded-lg text-xs font-bold border flex-grow md:flex-grow-0 text-center";
+
+        document.getElementById('period-display').textContent = `表示期間: ${yearKey === 'all' ? '全期間' : yearKey + '年'}`;
+        document.getElementById('summary-title').textContent = yearKey === 'all' ? '全期間' : yearKey + '年';
+        document.getElementById('comment-box').innerHTML = comments[yearKey];
+        updateSummary(nvdaSlice, btcSlice, goldSlice, sp500Slice);
+    }
+
+    function updateSummary(n, b, g, s) {
+        const container = document.getElementById('summary-container');
+        const assets = [
+            { name: 'NVIDIA', val: n[n.length-1], color: 'emerald' },
+            { name: 'Bitcoin', val: b[b.length-1], color: 'orange' },
+            { name: 'Gold', val: g[g.length-1], color: 'yellow' },
+            { name: 'S&P 500', val: s[s.length-1], color: 'blue' }
+        ];
+        assets.sort((x, y) => y.val - x.val);
+        let html = '';
+        assets.forEach(asset => {
+            const rate = (asset.val - 100).toFixed(1);
+            const sign = rate > 0 ? '+' : '';
+            const textColor = rate < 0 ? 'text-rose-500' : `text-${asset.color}-600`;
+            html += `<div class="bg-slate-50 p-3 rounded-lg border border-slate-100"><p class="text-xs text-slate-500 mb-1">${asset.name}</p><p class="text-lg font-bold ${textColor} mono">${sign}${rate}%</p></div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    function initChart(lbl, d1, d2, d3, d4) {
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        const isMobile = window.innerWidth < 768;
+        const rightPadding = isMobile ? 55 : 80;
+
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: lbl,
+                datasets: [
+                    { label: 'NVIDIA', data: d1, borderColor: '#10b981', backgroundColor: '#10b981', borderWidth: 2, pointRadius: 0 },
+                    { label: 'Bitcoin', data: d2, borderColor: '#f97316', backgroundColor: '#f97316', borderWidth: 2, pointRadius: 0 },
+                    { label: 'Gold', data: d3, borderColor: '#eab308', backgroundColor: '#eab308', borderWidth: 2, pointRadius: 0 },
+                    { label: 'S&P 500', data: d4, borderColor: '#3b82f6', backgroundColor: '#3b82f6', borderWidth: 2, pointRadius: 0 }
+                ]
+            },
+            plugins: [backgroundPlugin, customLabelPlugin],
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                layout: { padding: { right: rightPadding } },
+                plugins: {
+                    legend: { 
+                        position: 'bottom', 
+                        labels: { usePointStyle: true, padding: 15, boxWidth: 8, font: { size: 11 } },
+                        onClick: function(e, legendItem, legend) {
+                            const index = legendItem.datasetIndex;
+                            const ci = legend.chart;
+                            if (ci.isDatasetVisible(index)) {
+                                ci.hide(index);
+                                legendItem.hidden = true;
+                            } else {
+                                ci.show(index);
+                                legendItem.hidden = false;
+                            }
+                        }
+                    },
+                    datalabels: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ' + (context.raw - 100 > 0 ? '+' : '') + (context.raw - 100).toFixed(1) + '%';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: { 
+                        title: { display: true, text: 'パフォーマンス (%)' }, 
+                        ticks: { callback: function(value) { return (value - 100) + '%' } },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: { 
+                        ticks: { maxTicksLimit: 12 },
+                        grid: { color: '#f8fafc' }
+                    }
+                }
+            }
+        });
+    }
+
+    // =========================================================
+    //  イベントリスナー設定
+    // =========================================================
+    function setupEventListeners() {
+        const simulateBtn = document.getElementById('simulate-btn');
+        
+        if (simulateBtn) {
+            simulateBtn.addEventListener('click', function() {
+                const monthlyAmount = parseInt(document.getElementById('monthly-amount').value);
+                const startYear = document.getElementById('start-year').value;
+                
+                // 入力値のバリデーション
+                if (!monthlyAmount || monthlyAmount < 1000 || monthlyAmount > 1000000) {
+                    alert('月々の積立額は1,000円〜1,000,000円の範囲で入力してください');
+                    return;
+                }
+                
+                if (parseInt(startYear) < 2021 || parseInt(startYear) > 2025) {
+                    alert('開始年は2021年〜2025年の範囲で選択してください');
+                    return;
+                }
+                
+                // シミュレーション実行
+                const results = runAllSimulations(monthlyAmount, startYear);
+                displaySimulationResults(results);
+                
+                // シミュレーション結果までスクロール
+                document.getElementById('simulation-results').scrollIntoView({ 
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            });
+        }
+        
+        // Enterキーでシミュレーション実行
+        document.getElementById('monthly-amount').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('simulate-btn').click();
+            }
+        });
+    }
+
+    // =========================================================
+    //  初期化
+    // =========================================================
+    window.onload = () => {
+        updateChart('all');
+        setupEventListeners();
+    };
+</script>
+
+</body>
+</html>
